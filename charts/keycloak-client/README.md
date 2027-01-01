@@ -1,6 +1,6 @@
 # keycloak-client
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square)
+![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square)
 
 An app's Keycloak client, with optional role-based access control, login-time enforcement and an Envoy Gateway login in front of the app.
 
@@ -123,11 +123,12 @@ Don't let a failed first install uninstall the release (`install.remediation` or
 | dashboard | object | `{"enabled":false,"icon":""}` | Client attributes for the app dashboard. |
 | dashboard.enabled | bool | `false` | Show the app on the dashboard; `null` leaves the attributes out. |
 | dashboard.icon | string | `""` | Icon URL. |
-| gateway | object | `{"claimToHeaders":[],"enabled":false,"logoutPath":"","redirectUrl":"","requireRole":true,"route":{"name":"","sectionName":""},"scopes":[],"tlsPolicyName":""}` | Login at the gateway: an Envoy Gateway SecurityPolicy on the app's HTTPRoute. |
+| gateway | object | `{"claimToHeaders":[],"enabled":false,"logoutPath":"","redirectUrl":"","refreshTokenTTL":"","requireRole":true,"route":{"name":"","sectionName":""},"scopes":[],"tlsPolicyName":""}` | Login at the gateway: an Envoy Gateway SecurityPolicy on the app's HTTPRoute. |
 | gateway.claimToHeaders | list | `[]` | Access token claims to pass to the app as headers, as a list of `header` and `claim`. |
 | gateway.enabled | bool | `false` | Create the Backend, BackendTLSPolicy and SecurityPolicy. |
 | gateway.logoutPath | string | `""` | Logout path. Defaults to `<app.path>/oauth2/logout`. |
 | gateway.redirectUrl | string | `""` | Callback URL. Defaults to `<app URL>/oauth2/callback`. |
+| gateway.refreshTokenTTL | string | `""` | How long a login lasts without a refresh, such as `720h`, if Keycloak's refresh token doesn't carry an expiry, as with `offline_access`. Envoy Gateway defaults to 7 days. |
 | gateway.requireRole | bool | `true` | Also require the access role, which needs `access.enabled`. If disabled, any user who can log in gets through. |
 | gateway.route | object | `{"name":"","sectionName":""}` | The HTTPRoute to protect. |
 | gateway.route.name | string | `""` | HTTPRoute name. Defaults to the resource name. |
