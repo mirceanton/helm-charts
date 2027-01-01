@@ -189,7 +189,7 @@ backup:
       # type: string
       # @schema
       # -- Image tag.
-      tag: v1.37.2
+      tag: v1.38.0
 
 # @schema
 # type: object
