@@ -1,0 +1,111 @@
+{{- $name := include "volsync.name" . }}
+{{- $b := .Values.backup }}
+{{- if .Values.pvc.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "volsync.pvcName" . | quote }}
+  {{- if .Values.pvc.keepOnUninstall }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  storageClassName: {{ .Values.pvc.storageClass | quote }}
+  accessModes: {{ toYaml .Values.pvc.accessModes | nindent 4 }}
+  dataSourceRef:
+    kind: ReplicationDestination
+    apiGroup: volsync.backube
+    name: {{ $name }}-dst
+  resources:
+    requests:
+      storage: {{ .Values.pvc.capacity | quote }}
+{{- end }}
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: {{ $name | quote }}
+spec:
+  sourcePVC: {{ include "volsync.pvcName" . | quote }}
+  trigger:
+    schedule: {{ include "volsync.schedule" . | quote }}
+    # A non-empty manual trigger overrides the schedule. Render it empty so that Helm owns the field and clears
+    # whatever a manual backup or a failed final backup left behind; otherwise scheduled backups stay paused.
+    manual: ""
+  restic:
+    copyMethod: {{ $b.copyMethod }}
+    pruneIntervalDays: {{ $b.pruneIntervalDays }}
+    repository: {{ $name }}-volsync-secret
+    volumeSnapshotClassName: {{ $b.snapshotClass | quote }}
+    cacheCapacity: {{ $b.cache.capacity | quote }}
+    cacheStorageClassName: {{ $b.cache.storageClass | quote }}
+    cacheAccessModes: {{ toYaml $b.cache.accessModes | nindent 6 }}
+    storageClassName: {{ default .Values.pvc.storageClass $b.storageClass | quote }}
+    accessModes: {{ toYaml $b.accessModes | nindent 6 }}
+    moverSecurityContext: {{- include "volsync.moverSecurityContext" . | nindent 6 }}
+    retain: {{ toYaml $b.retain | nindent 6 }}
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationDestination
+metadata:
+  name: {{ $name }}-dst
+  annotations:
+    # Manual restores patch spec.trigger.manual; reverting it would start another restore halfway through.
+    helm.toolkit.fluxcd.io/driftDetection: disabled
+spec:
+  trigger:
+    manual: restore-once
+  restic:
+    repository: {{ $name }}-volsync-secret
+    copyMethod: Snapshot
+    volumeSnapshotClassName: {{ $b.snapshotClass | quote }}
+    cacheStorageClassName: {{ $b.cache.storageClass | quote }}
+    cacheAccessModes: {{ toYaml $b.cache.accessModes | nindent 6 }}
+    cacheCapacity: {{ $b.cache.capacity | quote }}
+    # The app PVC is created from a snapshot of this volume, so it follows the PVC's class, modes and size.
+    storageClassName: {{ .Values.pvc.storageClass | quote }}
+    accessModes: {{ toYaml .Values.pvc.accessModes | nindent 6 }}
+    capacity: {{ .Values.pvc.capacity | quote }}
+    moverSecurityContext: {{- include "volsync.moverSecurityContext" . | nindent 6 }}
+    enableFileDeletion: true
+    cleanupCachePVC: true
+    cleanupTempPVC: true
+{{- if .Values.externalSecret.enabled }}
+{{- $es := .Values.externalSecret }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-volsync
+spec:
+  secretStoreRef:
+    kind: {{ $es.storeKind }}
+    name: {{ $es.storeName | quote }}
+  target:
+    name: {{ $name }}-volsync-secret
+    template:
+      engineVersion: v2
+      data:
+        RESTIC_REPOSITORY: "s3:{{ "{{ .endpoint }}" }}/{{ $es.bucket }}/{{ $name }}"
+        RESTIC_PASSWORD: "{{ "{{ .restic_password }}" }}"
+        AWS_ACCESS_KEY_ID: "{{ "{{ .access_key }}" }}"
+        AWS_SECRET_ACCESS_KEY: "{{ "{{ .secret_key }}" }}"
+  data:
+    - secretKey: access_key
+      remoteRef:
+        key: {{ $es.s3ItemKey | quote }}
+        property: username
+    - secretKey: secret_key
+      remoteRef:
+        key: {{ $es.s3ItemKey | quote }}
+        property: password
+    - secretKey: endpoint
+      remoteRef:
+        key: {{ $es.s3ItemKey | quote }}
+        property: url
+    - secretKey: restic_password
+      remoteRef:
+        key: {{ $es.resticItemKey | quote }}
+        property: RESTIC_PASSWORD
+{{- end }}

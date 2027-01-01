@@ -1,0 +1,94 @@
+{{- if .Values.backup.finalBackup.enabled }}
+{{- $name := include "volsync.name" . }}
+{{- $fb := .Values.backup.finalBackup }}
+{{- $hook := dict "helm.sh/hook" "pre-delete" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded" }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-final-backup
+  annotations: {{- toYaml (merge (dict "helm.sh/hook-weight" "-10") $hook) | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-final-backup
+  annotations: {{- toYaml (merge (dict "helm.sh/hook-weight" "-10") $hook) | nindent 4 }}
+rules:
+  - apiGroups: [volsync.backube]
+    resources: [replicationsources]
+    resourceNames: [{{ $name }}]
+    verbs: [get, list, watch, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-final-backup
+  annotations: {{- toYaml (merge (dict "helm.sh/hook-weight" "-10") $hook) | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-final-backup
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}-final-backup
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-final-backup
+  annotations: {{- toYaml (merge (dict "helm.sh/hook-weight" "0") $hook) | nindent 4 }}
+spec:
+  # Retries cover transient API errors and a scheduled sync that starts between `wait-idle` and `trigger`.
+  backoffLimit: 6
+  activeDeadlineSeconds: {{ int64 $fb.timeoutSeconds }}
+  template:
+    spec:
+      serviceAccountName: {{ $name }}-final-backup
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # VolSync stamps the current manual trigger on whichever sync finishes next, including one that started
+        # before the trigger was set. Let a running sync finish first, so the final backup has the latest data.
+        - name: wait-idle
+          image: &image "{{ $fb.image.repository }}:{{ $fb.image.tag }}"
+          args:
+            - wait
+            - replicationsource/{{ $name }}
+            - --for=condition=Synchronizing=False
+            - --timeout={{ int64 $fb.timeoutSeconds }}s
+          securityContext: &sc
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+        # A manual trigger takes precedence over the schedule. `test` rejects the patch if a sync is running after all.
+        # The pod UID keeps the trigger unique, so a retried uninstall can't be satisfied by an older backup.
+        - name: trigger
+          image: *image
+          env: &env
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          args:
+            - patch
+            - replicationsource/{{ $name }}
+            - --type=json
+            - -p
+            - '[{"op":"test","path":"/status/lastSyncStartTime","value":null},{"op":"add","path":"/spec/trigger/manual","value":"final-backup-$(POD_UID)"}]'
+          securityContext: *sc
+      containers:
+        # VolSync copies spec.trigger.manual into status.lastManualSync only once a backup has succeeded. It retries
+        # failed backups forever, so a failure shows up here as a timeout.
+        - name: wait
+          image: *image
+          env: *env
+          args:
+            - wait
+            - replicationsource/{{ $name }}
+            - --for=jsonpath={.status.lastManualSync}=final-backup-$(POD_UID)
+            - --timeout={{ int64 $fb.timeoutSeconds }}s
+          securityContext: *sc
+{{- end }}

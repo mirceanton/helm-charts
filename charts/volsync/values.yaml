@@ -1,0 +1,230 @@
+---
+# @schema
+# type: string
+# @schema
+# -- Name used for all rendered resources and for the restic repository path. Defaults to the release name.
+# Required when the release is called `<app>-volsync`.
+nameOverride: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- The application PVC. On first creation it is restored from the latest backup via the ReplicationDestination.
+pvc:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create the PVC. Disable it if the app chart creates its own PVC.
+  enabled: true
+  # @schema
+  # type: string
+  # @schema
+  # -- PVC name. Defaults to the app name.
+  name: ""
+  # @schema
+  # type: string
+  # @schema
+  # -- StorageClass of the PVC.
+  storageClass: openebs-zfs
+  # @schema
+  # type: array
+  # items: { type: string }
+  # @schema
+  # -- Access modes of the PVC.
+  accessModes: [ReadWriteOnce]
+  # @schema
+  # type: string
+  # pattern: ^[0-9]+(\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$
+  # @schema
+  # -- Size of the PVC (also used as the restore capacity).
+  capacity: 5Gi
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Leave the PVC and its data in place on `helm uninstall`. Reinstalling the same release adopts it again.
+  # To delete it with the release, set this to `false` and let that upgrade roll out before uninstalling.
+  keepOnUninstall: true
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Backup (ReplicationSource) and restore (ReplicationDestination) settings.
+backup:
+  # @schema
+  # type: string
+  # pattern: ^$|^(@(annually|yearly|monthly|weekly|daily|hourly))$|^((((\d+,)*\d+|(\d+(\/|-)\d+)|\*(\/\d+)?)\s?){5})$
+  # @schema
+  # -- Manual cron expression. If set, it takes precedence over `every`.
+  schedule: ""
+  # @schema
+  # type: string
+  # pattern: ^([1-9]|1[0-9]|2[0-4])h$
+  # @schema
+  # -- Backup interval in hours (e.g. `4h`, `6h`, `12h`, `24h`); must divide 24 evenly.
+  # The minute and hour offset are derived from a hash of `namespace/name` (or `seed`),
+  # so every app gets a stable but different slot instead of all firing at once.
+  every: 12h
+  # @schema
+  # type: string
+  # @schema
+  # -- Override the hash input used to derive the schedule offset. Change it if two apps collide.
+  seed: ""
+  # @schema
+  # type: string
+  # enum: [Snapshot, Clone, Direct]
+  # @schema
+  # -- VolSync copy method for backups.
+  copyMethod: Snapshot
+  # @schema
+  # type: string
+  # @schema
+  # -- VolumeSnapshotClass used for Snapshot copies.
+  snapshotClass: openebs-snapshots
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- How often (in days) restic prunes the repository.
+  pruneIntervalDays: 14
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # @schema
+  # -- Restic retention policy.
+  retain:
+    # @schema
+    # type: integer
+    # required: false
+    # @schema
+    # -- Hourly snapshots to keep.
+    hourly: 6
+    # @schema
+    # type: integer
+    # required: false
+    # @schema
+    # -- Daily snapshots to keep.
+    daily: 7
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- Restic cache volume settings.
+  cache:
+    # @schema
+    # type: string
+    # pattern: ^[0-9]+(\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$
+    # @schema
+    # -- Size of the restic cache volume.
+    capacity: 5Gi
+    # @schema
+    # type: string
+    # @schema
+    # -- StorageClass of the restic cache volume.
+    storageClass: openebs-zfs
+    # @schema
+    # type: array
+    # items: { type: string }
+    # @schema
+    # -- Access modes of the restic cache volume.
+    accessModes: [ReadWriteOnce]
+  # @schema
+  # type: string
+  # @schema
+  # -- StorageClass for the temporary volume a backup is read from. Defaults to `pvc.storageClass`.
+  storageClass: ""
+  # @schema
+  # type: array
+  # items: { type: string }
+  # @schema
+  # -- Access modes for the temporary volume a backup is read from. Restores use `pvc.accessModes`.
+  accessModes: [ReadWriteOnce]
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- UID/GID the restic mover runs as (also used as fsGroup).
+  mover:
+    # @schema
+    # type: integer
+    # @schema
+    # -- Mover UID.
+    uid: 1000
+    # @schema
+    # type: integer
+    # @schema
+    # -- Mover GID and fsGroup.
+    gid: 1000
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- On `helm uninstall`, take one last backup before anything is deleted.
+  # If it doesn't succeed in time, the uninstall fails and nothing is deleted.
+  finalBackup:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Run the pre-delete final backup hook.
+    enabled: true
+    # @schema
+    # type: integer
+    # minimum: 60
+    # @schema
+    # -- Max seconds to wait for the final backup. Keep Flux's `uninstall.timeout` above this.
+    timeoutSeconds: 3600
+    # @schema
+    # type: object
+    # additionalProperties: false
+    # @schema
+    # -- kubectl image used by the hook Job (needs no shell).
+    image:
+      # @schema
+      # type: string
+      # @schema
+      # -- Image repository.
+      repository: registry.k8s.io/kubectl
+      # @schema
+      # type: string
+      # @schema
+      # -- Image tag.
+      tag: v1.37.2
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- ExternalSecret that builds the restic repository credentials secret.
+externalSecret:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create the ExternalSecret. Disable it to bring your own `<name>-volsync-secret`.
+  enabled: true
+  # @schema
+  # type: string
+  # enum: [ClusterSecretStore, SecretStore]
+  # @schema
+  # -- Kind of the secret store.
+  storeKind: ClusterSecretStore
+  # @schema
+  # type: string
+  # @schema
+  # -- Name of the secret store.
+  storeName: onepassword
+  # @schema
+  # type: string
+  # @schema
+  # -- Secret store item holding the S3 `username` (access key), `password` (secret key) and `url` (endpoint).
+  s3ItemKey: Garage Backups - home-ops
+  # @schema
+  # type: string
+  # @schema
+  # -- Secret store item holding the `RESTIC_PASSWORD` property.
+  resticItemKey: Garage HomeOps Backups Key
+  # @schema
+  # type: string
+  # @schema
+  # -- S3 bucket; each app gets its own `<bucket>/<name>` restic repository.
+  bucket: home-ops-volsync
