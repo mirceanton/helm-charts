@@ -1,0 +1,6 @@
+apiVersion: v2
+name: keycloak-client
+description: An app's Keycloak client, with optional role-based access control, login-time enforcement and an Envoy Gateway login in front of the app.
+type: application
+version: 0.1.0
+appVersion: "N/A"

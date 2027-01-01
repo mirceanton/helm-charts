@@ -1,0 +1,25 @@
+{{- if .Values.access.enabled }}
+{{- $name := include "keycloak-client.name" . }}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata:
+  name: {{ $name }}-access
+spec:
+  clientRef:
+    name: {{ $name }}
+  name: access
+  definition:
+    description: "Allowed to use {{ $name }}"
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: {{ $name }}-access-{{ .Values.access.group }}
+spec:
+  subject:
+    groupRef:
+      name: {{ .Values.access.group }}
+  roleRef:
+    name: {{ $name }}-access
+{{- end }}

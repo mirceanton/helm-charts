@@ -1,0 +1,285 @@
+---
+# @schema
+# type: string
+# @schema
+# -- Base name of all rendered resources, and the default client ID. Defaults to the release name.
+nameOverride: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Where the app is reachable. The home URL, redirect URIs, web origins and gateway URLs are derived from this.
+app:
+  # @schema
+  # type: string
+  # pattern: ^([A-Za-z0-9.-]+(:[0-9]+)?)?$
+  # @schema
+  # -- Hostname, without a scheme. Defaults to `<name>.<app.domain>`.
+  host: ""
+  # @schema
+  # type: string
+  # @schema
+  # -- Domain of the default hostname.
+  domain: home.mirceanton.com
+  # @schema
+  # type: string
+  # pattern: ^(/[^/]+)*$
+  # @schema
+  # -- Path prefix for apps that share a hostname, such as `/word`. The app's route must match it.
+  path: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- The Keycloak server and realm.
+keycloak:
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Name of the `ClusterKeycloakRealm` resource.
+  clusterRealm: homelab-utils
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Name of the realm in Keycloak, used in the issuer URL.
+  realm: Homelab
+  # @schema
+  # type: string
+  # pattern: ^https://[^/]+(/.*)?$
+  # @schema
+  # -- Public base URL of Keycloak. The issuer is `<url>/realms/<realm>`.
+  url: https://auth.home.mirceanton.com
+  # @schema
+  # type: string
+  # @schema
+  # -- Hostname the gateway connects to, also used to verify its certificate. Defaults to the one in `keycloak.url`.
+  host: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- The client itself. Where noted, `null` leaves a field out, so that the operator doesn't manage it.
+client:
+  # @schema
+  # type: string
+  # @schema
+  # -- Client ID. Defaults to the resource name. Immutable once created.
+  id: ""
+  # @schema
+  # type: [string, "null"]
+  # required: false
+  # @schema
+  # -- Display name. Defaults to the resource name; `null` leaves it out.
+  name: ""
+  # @schema
+  # type: [string, "null"]
+  # required: false
+  # @schema
+  # -- Description; `null` leaves it out.
+  description: Operator Managed
+  # @schema
+  # type: [string, "null"]
+  # required: false
+  # @schema
+  # -- Home URL. Defaults to the app's URL; `null` leaves it out.
+  homeUrl: ""
+  # @schema
+  # type: array
+  # items: { type: string, pattern: "^/" }
+  # @schema
+  # -- Redirect URIs as paths below the app's URL, such as `/auth/callback`. Defaults to the gateway's callback if the
+  # gateway is enabled, otherwise to `/*`. An app with its own login behind the gateway needs its own callback too, or `/*`.
+  redirectPaths: []
+  # @schema
+  # type: [array, "null"]
+  # items: { type: string }
+  # required: false
+  # @schema
+  # -- Full redirect URIs, replacing the ones from `redirectPaths`; `null` leaves them out.
+  redirectUris: []
+  # @schema
+  # type: [array, "null"]
+  # items: { type: string }
+  # required: false
+  # @schema
+  # -- Web origins (CORS). Defaults to the app's origin; `null` leaves them out.
+  webOrigins: []
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Public client, without a client secret.
+  public: false
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Allow browser logins (authorization code flow). If disabled, no URLs or dashboard attributes are derived.
+  standardFlow: true
+  # @schema
+  # type: [boolean, "null"]
+  # required: false
+  # @schema
+  # -- (bool) Allow the password grant. Defaults to `true`, or `false` with `loginFlow.enabled`, which it would bypass.
+  directAccessGrants: null
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create a service account (client credentials grant).
+  serviceAccount: true
+  # @schema
+  # type: [array, "null"]
+  # items: { type: string }
+  # required: false
+  # @schema
+  # -- Exact list of default client scopes, which must exist in the realm; `null` leaves the assignments alone.
+  defaultScopes: [profile, email, roles, web-origins, acr, groups]
+  # @schema
+  # type: [array, "null"]
+  # items: { type: string }
+  # required: false
+  # @schema
+  # -- (list) Exact list of optional client scopes, where `[]` removes all; `null` leaves the assignments alone.
+  optionalScopes: null
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- Secret with the keys `client-id` and `client-secret`. Not used for public clients.
+  secret:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Let the operator create the Secret if it doesn't exist. Disable it to require an existing one.
+    create: true
+    # @schema
+    # type: string
+    # @schema
+    # -- Secret name. Defaults to `<name>-oidc-secret`.
+    name: ""
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: { attributes: { type: object, additionalProperties: { type: [string, number, boolean, "null"] } } }
+  # @schema
+  # -- Any other field of Keycloak's ClientRepresentation, merged into `spec.definition` last. `null` removes a field. Attribute values may be
+  # numbers or booleans, they are rendered as strings.
+  definition: {}
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Client attributes for the app dashboard.
+dashboard:
+  # @schema
+  # type: [boolean, "null"]
+  # required: false
+  # @schema
+  # -- Show the app on the dashboard; `null` leaves the attributes out.
+  enabled: false
+  # @schema
+  # type: string
+  # @schema
+  # -- Icon URL.
+  icon: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- The client role `access`, granted to a group. On its own it enforces nothing, see `loginFlow` and `gateway`.
+access:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create the role and its group mapping.
+  enabled: false
+  # @schema
+  # type: string
+  # @schema
+  # -- Name of an existing `KeycloakGroup` resource in the same namespace. Required if enabled.
+  group: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Enforcement in Keycloak: a browser flow that denies the login itself without the access role.
+loginFlow:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create the flow and bind it to the client. Requires `access.enabled`.
+  enabled: false
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Login at the gateway: an Envoy Gateway SecurityPolicy on the app's HTTPRoute.
+gateway:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create the Backend, BackendTLSPolicy and SecurityPolicy.
+  enabled: false
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Also require the access role, which needs `access.enabled`. If disabled, any user who can log in gets through.
+  requireRole: true
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- The HTTPRoute to protect.
+  route:
+    # @schema
+    # type: string
+    # @schema
+    # -- HTTPRoute name. Defaults to the resource name.
+    name: ""
+    # @schema
+    # type: string
+    # @schema
+    # -- Only protect the route rule with this name.
+    sectionName: ""
+  # @schema
+  # type: array
+  # items: { type: string }
+  # @schema
+  # -- Scopes to request. Envoy Gateway only requests `openid` by default.
+  scopes: []
+  # @schema
+  # type: array
+  # items: { type: object, additionalProperties: false, required: [header, claim], properties: { header: { type: string }, claim: { type: string } } }
+  # @schema
+  # -- Access token claims to pass to the app as headers, as a list of `header` and `claim`.
+  claimToHeaders: []
+  # @schema
+  # type: string
+  # @schema
+  # -- Callback URL. Defaults to `<app URL>/oauth2/callback`.
+  redirectUrl: ""
+  # @schema
+  # type: string
+  # @schema
+  # -- Logout path. Defaults to `<app.path>/oauth2/logout`.
+  logoutPath: ""
+  # @schema
+  # type: string
+  # @schema
+  # -- BackendTLSPolicy name. Defaults to `<name>-keycloak-tls`.
+  tlsPolicyName: ""
+
+# @schema
+# type: array
+# items: { type: object, additionalProperties: false, required: [role], properties: { role: { type: string, minLength: 1 }, clientId: { type: string }, name: { type: string } } }
+# @schema
+# -- Existing roles to grant to the client's service account: a realm role, or a client role if `clientId` is set.
+# The resource is called `<name>-<role>` with other characters replaced by `-`; `name` replaces the `<role>` part.
+serviceAccountRoles: []
