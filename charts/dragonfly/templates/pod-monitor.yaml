@@ -1,0 +1,20 @@
+{{- if .Values.podMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "dragonfly.name" . }}
+spec:
+  podMetricsEndpoints:
+    - port: admin
+      path: /metrics
+      honorLabels: true
+      interval: 15s
+      scrapeTimeout: 10s
+  # The operator labels pods with `app: <instance>`; app.kubernetes.io/name is `dragonfly` on every instance, and
+  # app.kubernetes.io/instance is only set on the objects it owns, not on the pods.
+  selector:
+    matchLabels:
+      app: {{ include "dragonfly.name" . }}
+      app.kubernetes.io/name: dragonfly
+{{- end }}

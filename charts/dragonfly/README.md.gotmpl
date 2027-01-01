@@ -1,0 +1,59 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.versionBadge" . }}
+
+{{ template "chart.description" . }}
+
+## Overview
+
+For one app, this chart renders a `Dragonfly` instance called `<base name>-dragonfly` (also its Service, on port 6379) and, unless disabled, a `PodMonitor` that selects only that instance.
+
+It assumes the [Dragonfly operator](https://github.com/dragonflydb/dragonfly-operator) is installed (checked against v1.9.0), and the Prometheus Operator CRDs when `podMonitor.enabled` is set.
+
+### Persistence
+
+With `snapshot.enabled` (the default), Dragonfly writes snapshots to a PVC on the `snapshot.cron` schedule and on shutdown, and loads them on start. Turn it off for pure caches.
+
+The PVC settings end up in a StatefulSet's `volumeClaimTemplates`, which are immutable. The operator does not apply changes to them on a live instance; it only emits an `ImmutableField` warning event.
+
+- Changing `snapshot.storageClass` or turning `snapshot.enabled` on requires deleting and recreating the instance. Its PVC, `df-<instance>-0`, outlives it and is picked up again by a new instance with the same name, so delete that too when its settings have to change.
+- To grow the volume, expand the PVC itself (if the StorageClass allows it) and set `snapshot.size` to match.
+- Keep the live values when moving an existing instance to this chart.
+
+### Flags
+
+Always set: `--bind=::` and `--admin_bind=::` (listen on IPv4 and IPv6), `--maxmemory` (from the memory limit) and `--version_check=false` (no daily update check or usage report). `dbnum`, `proactorThreads`, `clusterMode`, `lockOnHashtags` and `allowUndeclaredLuaKeys` change how clients see the store, so they are values. Everything else goes in `extraArgs`.
+
+## Using with FluxCD
+
+```yaml
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ratelimit-dragonfly
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/mirceanton/helm-charts/dragonfly
+      ref:
+        tag: 0.1.0
+  values:
+    nameOverride: ratelimit
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+    snapshot:
+      size: 128Mi
+```
+
+The inline `chart.kind: OCIRepository` form needs Flux v2.10 or newer. On older versions, use `chartRef` pointing to a separate `OCIRepository`.
+
+{{ template "chart.valuesSection" . }}
+
+{{ template "helm-docs.versionFooter" . }}
