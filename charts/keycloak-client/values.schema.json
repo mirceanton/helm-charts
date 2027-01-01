@@ -293,6 +293,13 @@
           "title": "redirectUrl",
           "type": "string"
         },
+        "refreshTokenTTL": {
+          "default": "",
+          "description": "How long a login lasts without a refresh, such as `720h`, if Keycloak's refresh token doesn't carry an expiry, as\nwith `offline_access`. Envoy Gateway defaults to 7 days.",
+          "pattern": "^(([0-9]{1,5}(h|m|s|ms)){1,4})?$",
+          "title": "refreshTokenTTL",
+          "type": "string"
+        },
         "requireRole": {
           "default": true,
           "description": "Also require the access role, which needs `access.enabled`. If disabled, any user who can log in gets through.",

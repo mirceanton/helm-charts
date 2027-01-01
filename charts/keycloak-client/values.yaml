@@ -255,6 +255,13 @@ gateway:
   # -- Scopes to request. Envoy Gateway only requests `openid` by default.
   scopes: []
   # @schema
+  # type: string
+  # pattern: ^(([0-9]{1,5}(h|m|s|ms)){1,4})?$
+  # @schema
+  # -- How long a login lasts without a refresh, such as `720h`, if Keycloak's refresh token doesn't carry an expiry, as
+  # with `offline_access`. Envoy Gateway defaults to 7 days.
+  refreshTokenTTL: ""
+  # @schema
   # type: array
   # items: { type: object, additionalProperties: false, required: [header, claim], properties: { header: { type: string }, claim: { type: string } } }
   # @schema

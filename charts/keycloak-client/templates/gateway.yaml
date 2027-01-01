@@ -62,6 +62,9 @@ spec:
     {{- with $gw.scopes }}
     scopes: {{- toYaml . | nindent 6 }}
     {{- end }}
+    {{- with $gw.refreshTokenTTL }}
+    defaultRefreshTokenTTL: {{ . }}
+    {{- end }}
     redirectURL: {{ include "keycloak-client.gatewayRedirectUrl" . | quote }}
     logoutPath: {{ default (printf "%s/oauth2/logout" .Values.app.path) $gw.logoutPath | quote }}
     {{- if $jwt }}
