@@ -27,7 +27,7 @@ jobs:
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: true
-          cache_key: 'mise'
+          cache_key: mise-${{ hashFiles('.mise.toml') }}
 
       - name: Run actionlint
         run: mise exec -- actionlint
@@ -65,7 +65,7 @@ jobs:
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: true
-          cache_key: 'mise'
+          cache_key: mise-${{ hashFiles('.mise.toml') }}
 
       - name: Run helm lint
         run: helm lint ./charts/${{ matrix.directory }}
@@ -118,7 +118,7 @@ jobs:
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: true
-          cache_key: 'mise'
+          cache_key: mise-${{ hashFiles('.mise.toml') }}
 
       - name: Generate and verify helm docs
         working-directory: ./charts/${{ matrix.directory }}
@@ -150,7 +150,7 @@ jobs:
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: true
-          cache_key: 'mise'
+          cache_key: mise-${{ hashFiles('.mise.toml') }}
 
       - name: Generate and verify helm schema
         working-directory: ./charts/${{ matrix.directory }}
