@@ -1,0 +1,19 @@
+{{- include "keycloak-client.validate" . }}
+{{- $definition := include "keycloak-client.definition" . }}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: {{ include "keycloak-client.name" . }}
+spec:
+  clusterRealmRef:
+    name: {{ .Values.keycloak.clusterRealm }}
+  clientId: {{ include "keycloak-client.clientId" . | quote }}
+  {{- if not (fromYaml $definition).publicClient }}
+  clientSecretRef:
+    create: {{ .Values.client.secret.create }}
+    name: {{ include "keycloak-client.secretName" . }}
+    clientIdKey: client-id
+    clientSecretKey: client-secret
+  {{- end }}
+  definition: {{- $definition | nindent 4 }}

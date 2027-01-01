@@ -1,0 +1,430 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "access": {
+      "additionalProperties": false,
+      "description": "The client role `access`, granted to a group. On its own it enforces nothing, see `loginFlow` and `gateway`.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Create the role and its group mapping.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "group": {
+          "default": "",
+          "description": "Name of an existing `KeycloakGroup` resource in the same namespace. Required if enabled.",
+          "title": "group",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "access",
+      "type": "object"
+    },
+    "app": {
+      "additionalProperties": false,
+      "description": "Where the app is reachable. The home URL, redirect URIs, web origins and gateway URLs are derived from this.",
+      "properties": {
+        "domain": {
+          "default": "home.mirceanton.com",
+          "description": "Domain of the default hostname.",
+          "title": "domain",
+          "type": "string"
+        },
+        "host": {
+          "default": "",
+          "description": "Hostname, without a scheme. Defaults to `\u003cname\u003e.\u003capp.domain\u003e`.",
+          "pattern": "^([A-Za-z0-9.-]+(:[0-9]+)?)?$",
+          "title": "host",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "description": "Path prefix for apps that share a hostname, such as `/word`. The app's route must match it.",
+          "pattern": "^(/[^/]+)*$",
+          "title": "path",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "app",
+      "type": "object"
+    },
+    "client": {
+      "additionalProperties": false,
+      "description": "The client itself. Where noted, `null` leaves a field out, so that the operator doesn't manage it.",
+      "properties": {
+        "defaultScopes": {
+          "description": "Exact list of default client scopes, which must exist in the realm; `null` leaves the assignments alone.",
+          "items": {
+            "type": "string"
+          },
+          "required": [],
+          "title": "defaultScopes",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "definition": {
+          "additionalProperties": true,
+          "description": "Any other field of Keycloak's ClientRepresentation, merged into `spec.definition` last. `null` removes a field. Attribute values may be\nnumbers or booleans, they are rendered as strings.",
+          "properties": {
+            "attributes": {
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "definition",
+          "type": "object"
+        },
+        "description": {
+          "default": "Operator Managed",
+          "description": "Description; `null` leaves it out.",
+          "required": [],
+          "title": "description",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "directAccessGrants": {
+          "description": "(bool) Allow the password grant. Defaults to `true`, or `false` with `loginFlow.enabled`, which it would bypass.",
+          "required": [],
+          "title": "directAccessGrants",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "homeUrl": {
+          "default": "",
+          "description": "Home URL. Defaults to the app's URL; `null` leaves it out.",
+          "required": [],
+          "title": "homeUrl",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "default": "",
+          "description": "Client ID. Defaults to the resource name. Immutable once created.",
+          "title": "id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "description": "Display name. Defaults to the resource name; `null` leaves it out.",
+          "required": [],
+          "title": "name",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "optionalScopes": {
+          "description": "(list) Exact list of optional client scopes, where `[]` removes all; `null` leaves the assignments alone.",
+          "items": {
+            "type": "string"
+          },
+          "required": [],
+          "title": "optionalScopes",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "public": {
+          "default": false,
+          "description": "Public client, without a client secret.",
+          "title": "public",
+          "type": "boolean"
+        },
+        "redirectPaths": {
+          "description": "Redirect URIs as paths below the app's URL, such as `/auth/callback`. Defaults to the gateway's callback if the\ngateway is enabled, otherwise to `/*`. An app with its own login behind the gateway needs its own callback too, or `/*`.",
+          "items": {
+            "pattern": "^/",
+            "type": "string"
+          },
+          "title": "redirectPaths",
+          "type": "array"
+        },
+        "redirectUris": {
+          "description": "Full redirect URIs, replacing the ones from `redirectPaths`; `null` leaves them out.",
+          "items": {
+            "type": "string"
+          },
+          "required": [],
+          "title": "redirectUris",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "secret": {
+          "additionalProperties": false,
+          "description": "Secret with the keys `client-id` and `client-secret`. Not used for public clients.",
+          "properties": {
+            "create": {
+              "default": true,
+              "description": "Let the operator create the Secret if it doesn't exist. Disable it to require an existing one.",
+              "title": "create",
+              "type": "boolean"
+            },
+            "name": {
+              "default": "",
+              "description": "Secret name. Defaults to `\u003cname\u003e-oidc-secret`.",
+              "title": "name",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "secret",
+          "type": "object"
+        },
+        "serviceAccount": {
+          "default": true,
+          "description": "Create a service account (client credentials grant).",
+          "title": "serviceAccount",
+          "type": "boolean"
+        },
+        "standardFlow": {
+          "default": true,
+          "description": "Allow browser logins (authorization code flow). If disabled, no URLs or dashboard attributes are derived.",
+          "title": "standardFlow",
+          "type": "boolean"
+        },
+        "webOrigins": {
+          "description": "Web origins (CORS). Defaults to the app's origin; `null` leaves them out.",
+          "items": {
+            "type": "string"
+          },
+          "required": [],
+          "title": "webOrigins",
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "client",
+      "type": "object"
+    },
+    "dashboard": {
+      "additionalProperties": false,
+      "description": "Client attributes for the app dashboard.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Show the app on the dashboard; `null` leaves the attributes out.",
+          "required": [],
+          "title": "enabled",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "icon": {
+          "default": "",
+          "description": "Icon URL.",
+          "title": "icon",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "dashboard",
+      "type": "object"
+    },
+    "gateway": {
+      "additionalProperties": false,
+      "description": "Login at the gateway: an Envoy Gateway SecurityPolicy on the app's HTTPRoute.",
+      "properties": {
+        "claimToHeaders": {
+          "description": "Access token claims to pass to the app as headers, as a list of `header` and `claim`.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "claim": {
+                "type": "string"
+              },
+              "header": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "header",
+              "claim"
+            ],
+            "type": "object"
+          },
+          "title": "claimToHeaders",
+          "type": "array"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Create the Backend, BackendTLSPolicy and SecurityPolicy.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "logoutPath": {
+          "default": "",
+          "description": "Logout path. Defaults to `\u003capp.path\u003e/oauth2/logout`.",
+          "title": "logoutPath",
+          "type": "string"
+        },
+        "redirectUrl": {
+          "default": "",
+          "description": "Callback URL. Defaults to `\u003capp URL\u003e/oauth2/callback`.",
+          "title": "redirectUrl",
+          "type": "string"
+        },
+        "requireRole": {
+          "default": true,
+          "description": "Also require the access role, which needs `access.enabled`. If disabled, any user who can log in gets through.",
+          "title": "requireRole",
+          "type": "boolean"
+        },
+        "route": {
+          "additionalProperties": false,
+          "description": "The HTTPRoute to protect.",
+          "properties": {
+            "name": {
+              "default": "",
+              "description": "HTTPRoute name. Defaults to the resource name.",
+              "title": "name",
+              "type": "string"
+            },
+            "sectionName": {
+              "default": "",
+              "description": "Only protect the route rule with this name.",
+              "title": "sectionName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "route",
+          "type": "object"
+        },
+        "scopes": {
+          "description": "Scopes to request. Envoy Gateway only requests `openid` by default.",
+          "items": {
+            "type": "string"
+          },
+          "title": "scopes",
+          "type": "array"
+        },
+        "tlsPolicyName": {
+          "default": "",
+          "description": "BackendTLSPolicy name. Defaults to `\u003cname\u003e-keycloak-tls`.",
+          "title": "tlsPolicyName",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "gateway",
+      "type": "object"
+    },
+    "global": {
+      "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+      "required": [],
+      "title": "global",
+      "type": "object"
+    },
+    "keycloak": {
+      "additionalProperties": false,
+      "description": "The Keycloak server and realm.",
+      "properties": {
+        "clusterRealm": {
+          "default": "homelab-utils",
+          "description": "Name of the `ClusterKeycloakRealm` resource.",
+          "minLength": 1,
+          "title": "clusterRealm",
+          "type": "string"
+        },
+        "host": {
+          "default": "",
+          "description": "Hostname the gateway connects to, also used to verify its certificate. Defaults to the one in `keycloak.url`.",
+          "title": "host",
+          "type": "string"
+        },
+        "realm": {
+          "default": "Homelab",
+          "description": "Name of the realm in Keycloak, used in the issuer URL.",
+          "minLength": 1,
+          "title": "realm",
+          "type": "string"
+        },
+        "url": {
+          "default": "https://auth.home.mirceanton.com",
+          "description": "Public base URL of Keycloak. The issuer is `\u003curl\u003e/realms/\u003crealm\u003e`.",
+          "pattern": "^https://[^/]+(/.*)?$",
+          "title": "url",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "keycloak",
+      "type": "object"
+    },
+    "loginFlow": {
+      "additionalProperties": false,
+      "description": "Enforcement in Keycloak: a browser flow that denies the login itself without the access role.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Create the flow and bind it to the client. Requires `access.enabled`.",
+          "title": "enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "title": "loginFlow",
+      "type": "object"
+    },
+    "nameOverride": {
+      "default": "",
+      "description": "Base name of all rendered resources, and the default client ID. Defaults to the release name.",
+      "title": "nameOverride",
+      "type": "string"
+    },
+    "serviceAccountRoles": {
+      "description": "Existing roles to grant to the client's service account: a realm role, or a client role if `clientId` is set.\nThe resource is called `\u003cname\u003e-\u003crole\u003e` with other characters replaced by `-`; `name` replaces the `\u003crole\u003e` part.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "title": "serviceAccountRoles",
+      "type": "array"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

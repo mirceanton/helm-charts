@@ -1,0 +1,59 @@
+{{- if .Values.loginFlow.enabled }}
+{{- $name := include "keycloak-client.name" . }}
+# Same steps as Keycloak's built-in `browser` flow (cookie, or username/password with optional OTP), wrapped in a
+# REQUIRED sub-flow so that the role check below runs after BOTH paths, including an existing SSO session.
+# Left out of the built-in flow: Kerberos (disabled there), the identity-provider redirector and the organization step.
+# All aliases carry the app name because Keycloak flow aliases are unique per realm, sub-flows included.
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakAuthenticationFlow
+metadata:
+  name: {{ $name }}-browser
+spec:
+  clusterRealmRef:
+    name: {{ .Values.keycloak.clusterRealm }}
+  alias: {{ $name }}-browser
+  description: "Browser login for {{ $name }}, denied without its access role"
+  providerId: basic-flow
+  executions:
+    - subFlow:
+        alias: {{ $name }}-browser-login
+        providerId: basic-flow
+        executions:
+          - authenticator: auth-cookie
+            requirement: ALTERNATIVE
+          - subFlow:
+              alias: {{ $name }}-browser-forms
+              providerId: basic-flow
+              executions:
+                - authenticator: auth-username-password-form
+                  requirement: REQUIRED
+                - subFlow:
+                    alias: {{ $name }}-browser-conditional-otp
+                    providerId: basic-flow
+                    executions:
+                      - authenticator: conditional-user-configured
+                        requirement: REQUIRED
+                      - authenticator: auth-otp-form
+                        requirement: REQUIRED
+                  requirement: CONDITIONAL
+            requirement: ALTERNATIVE
+      requirement: REQUIRED
+
+    # Runs only when the user does NOT have the client role `<clientId>.access` (negate). User roles include the
+    # ones inherited from groups. If the role does not exist at all, Keycloak logs an error and the condition is
+    # false: the user is let in. Dots in the client ID are fine here: Keycloak tries every split.
+    - subFlow:
+        alias: {{ $name }}-browser-access
+        providerId: basic-flow
+        executions:
+          - authenticator: conditional-user-role
+            requirement: REQUIRED
+            authenticatorConfig:
+              condUserRole: "{{ include "keycloak-client.clientId" . }}.access"
+              negate: "true"
+          - authenticator: deny-access-authenticator
+            requirement: REQUIRED
+            authenticatorConfig:
+              denyErrorMessage: "You do not have access to {{ $name }}. Ask an admin to add you to its group."
+      requirement: CONDITIONAL
+{{- end }}

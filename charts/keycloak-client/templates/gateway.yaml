@@ -1,0 +1,104 @@
+{{- if .Values.gateway.enabled }}
+{{- $gw := .Values.gateway }}
+{{- $name := include "keycloak-client.name" . }}
+{{- $backend := printf "%s-keycloak" $name }}
+{{- $keycloak := urlParse .Values.keycloak.url }}
+{{- $port := 443 }}
+{{- with regexFind ":[0-9]+$" $keycloak.host }}{{- $port = trimPrefix ":" . | int }}{{- end }}
+{{- $host := default $keycloak.hostname .Values.keycloak.host }}
+{{- $issuer := printf "%s/realms/%s" (trimSuffix "/" .Values.keycloak.url) .Values.keycloak.realm }}
+{{- $jwt := or $gw.requireRole $gw.claimToHeaders }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: {{ $backend }}
+spec:
+  endpoints:
+    - fqdn:
+        hostname: {{ $host }}
+        port: {{ $port }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ default (printf "%s-tls" $backend) $gw.tlsPolicyName }}
+spec:
+  targetRefs:
+    - group: gateway.envoyproxy.io
+      kind: Backend
+      name: {{ $backend }}
+  validation:
+    hostname: {{ $host }}
+    wellKnownCACertificates: System
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ $name }}-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ default $name $gw.route.name }}
+      {{- with $gw.route.sectionName }}
+      sectionName: {{ . }}
+      {{- end }}
+  oidc:
+    provider:
+      issuer: {{ $issuer }}
+      # Explicit endpoints, so that the envoy-gateway controller skips its own discovery request. That one comes from the
+      # controller pod, which doesn't use the backend below. Envoy Gateway only honors them if both are set.
+      authorizationEndpoint: {{ $issuer }}/protocol/openid-connect/auth
+      tokenEndpoint: {{ $issuer }}/protocol/openid-connect/token
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: {{ $backend }}
+          port: {{ $port }}
+    clientID: {{ include "keycloak-client.clientId" . | quote }}
+    clientSecret:
+      name: {{ include "keycloak-client.secretName" . }}
+    {{- with $gw.scopes }}
+    scopes: {{- toYaml . | nindent 6 }}
+    {{- end }}
+    redirectURL: {{ include "keycloak-client.gatewayRedirectUrl" . | quote }}
+    logoutPath: {{ default (printf "%s/oauth2/logout" .Values.app.path) $gw.logoutPath | quote }}
+    {{- if $jwt }}
+    # Puts the access token in the Authorization header, where the jwt stage below reads it.
+    forwardAccessToken: true
+    {{- end }}
+  {{- if $jwt }}
+  # Verifies the access token against Keycloak's keys, so that its claims can be trusted. There is no audience check:
+  # Keycloak access tokens don't reliably carry the client ID as audience.
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: {{ $issuer }}
+        remoteJWKS:
+          uri: {{ $issuer }}/protocol/openid-connect/certs
+          backendRefs:
+            - group: gateway.envoyproxy.io
+              kind: Backend
+              name: {{ $backend }}
+              port: {{ $port }}
+        {{- with $gw.claimToHeaders }}
+        claimToHeaders: {{- toYaml . | nindent 10 }}
+        {{- end }}
+  {{- end }}
+  {{- if $gw.requireRole }}
+  # Only users with the app's `access` client role get through; every other logged-in user gets a 403.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: {{ $name }}-access
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: "resource_access.{{ include "keycloak-client.clientId" . }}.roles"
+                valueType: StringArray
+                values: ["access"]
+  {{- end }}
+{{- end }}
