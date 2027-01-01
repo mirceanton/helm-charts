@@ -5,9 +5,13 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ default $name .Values.pvc.name }}
+  name: {{ include "volsync.pvcName" . | quote }}
+  {{- if .Values.pvc.keepOnUninstall }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
 spec:
-  storageClassName: {{ .Values.pvc.storageClass }}
+  storageClassName: {{ .Values.pvc.storageClass | quote }}
   accessModes: {{ toYaml .Values.pvc.accessModes | nindent 4 }}
   dataSourceRef:
     kind: ReplicationDestination
@@ -15,58 +19,55 @@ spec:
     name: {{ $name }}-dst
   resources:
     requests:
-      storage: {{ .Values.pvc.capacity }}
+      storage: {{ .Values.pvc.capacity | quote }}
 {{- end }}
 ---
 apiVersion: volsync.backube/v1alpha1
 kind: ReplicationSource
 metadata:
-  name: {{ $name }}
+  name: {{ $name | quote }}
 spec:
-  sourcePVC: {{ default $name .Values.pvc.name }}
+  sourcePVC: {{ include "volsync.pvcName" . | quote }}
   trigger:
     schedule: {{ include "volsync.schedule" . | quote }}
+    # A non-empty manual trigger overrides the schedule. Render it empty so that Helm owns the field and clears
+    # whatever a manual backup or a failed final backup left behind; otherwise scheduled backups stay paused.
+    manual: ""
   restic:
     copyMethod: {{ $b.copyMethod }}
     pruneIntervalDays: {{ $b.pruneIntervalDays }}
     repository: {{ $name }}-volsync-secret
-    volumeSnapshotClassName: {{ $b.snapshotClass }}
-    cacheCapacity: {{ $b.cache.capacity }}
-    cacheStorageClassName: {{ $b.cache.storageClass }}
+    volumeSnapshotClassName: {{ $b.snapshotClass | quote }}
+    cacheCapacity: {{ $b.cache.capacity | quote }}
+    cacheStorageClassName: {{ $b.cache.storageClass | quote }}
     cacheAccessModes: {{ toYaml $b.cache.accessModes | nindent 6 }}
-    storageClassName: {{ $b.storageClass }}
+    storageClassName: {{ default .Values.pvc.storageClass $b.storageClass | quote }}
     accessModes: {{ toYaml $b.accessModes | nindent 6 }}
-    moverSecurityContext:
-      runAsUser: {{ $b.mover.uid }}
-      runAsGroup: {{ $b.mover.gid }}
-      fsGroup: {{ $b.mover.gid }}
-      fsGroupChangePolicy: OnRootMismatch
+    moverSecurityContext: {{- include "volsync.moverSecurityContext" . | nindent 6 }}
     retain: {{ toYaml $b.retain | nindent 6 }}
 ---
 apiVersion: volsync.backube/v1alpha1
 kind: ReplicationDestination
 metadata:
   name: {{ $name }}-dst
-  labels:
-    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+  annotations:
+    # Manual restores patch spec.trigger.manual; reverting it would start another restore halfway through.
+    helm.toolkit.fluxcd.io/driftDetection: disabled
 spec:
   trigger:
     manual: restore-once
   restic:
     repository: {{ $name }}-volsync-secret
     copyMethod: Snapshot
-    volumeSnapshotClassName: {{ $b.snapshotClass }}
-    cacheStorageClassName: {{ $b.cache.storageClass }}
+    volumeSnapshotClassName: {{ $b.snapshotClass | quote }}
+    cacheStorageClassName: {{ $b.cache.storageClass | quote }}
     cacheAccessModes: {{ toYaml $b.cache.accessModes | nindent 6 }}
-    cacheCapacity: {{ $b.cache.capacity }}
-    storageClassName: {{ $b.storageClass }}
-    accessModes: {{ toYaml $b.accessModes | nindent 6 }}
-    capacity: {{ .Values.pvc.capacity }}
-    moverSecurityContext:
-      runAsUser: {{ $b.mover.uid }}
-      runAsGroup: {{ $b.mover.gid }}
-      fsGroup: {{ $b.mover.gid }}
-      fsGroupChangePolicy: OnRootMismatch
+    cacheCapacity: {{ $b.cache.capacity | quote }}
+    # The app PVC is created from a snapshot of this volume, so it follows the PVC's class, modes and size.
+    storageClassName: {{ .Values.pvc.storageClass | quote }}
+    accessModes: {{ toYaml .Values.pvc.accessModes | nindent 6 }}
+    capacity: {{ .Values.pvc.capacity | quote }}
+    moverSecurityContext: {{- include "volsync.moverSecurityContext" . | nindent 6 }}
     enableFileDeletion: true
     cleanupCachePVC: true
     cleanupTempPVC: true
@@ -80,7 +81,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: {{ $es.storeKind }}
-    name: {{ $es.storeName }}
+    name: {{ $es.storeName | quote }}
   target:
     name: {{ $name }}-volsync-secret
     template:
@@ -91,10 +92,20 @@ spec:
         AWS_ACCESS_KEY_ID: "{{ "{{ .access_key }}" }}"
         AWS_SECRET_ACCESS_KEY: "{{ "{{ .secret_key }}" }}"
   data:
-    {{- range $k, $p := dict "access_key" "username" "secret_key" "password" "endpoint" "url" "restic_password" "RESTIC_PASSWORD" }}
-    - secretKey: {{ $k }}
+    - secretKey: access_key
       remoteRef:
-        key: {{ $es.itemKey | quote }}
-        property: {{ $p }}
-    {{- end }}
+        key: {{ $es.s3ItemKey | quote }}
+        property: username
+    - secretKey: secret_key
+      remoteRef:
+        key: {{ $es.s3ItemKey | quote }}
+        property: password
+    - secretKey: endpoint
+      remoteRef:
+        key: {{ $es.s3ItemKey | quote }}
+        property: url
+    - secretKey: restic_password
+      remoteRef:
+        key: {{ $es.resticItemKey | quote }}
+        property: RESTIC_PASSWORD
 {{- end }}
