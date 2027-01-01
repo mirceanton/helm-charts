@@ -1,0 +1,95 @@
+{{- include "postgres.validate" . }}
+{{- include "postgres.validateSwitchToRecovery" . }}
+{{- $name := include "postgres.name" . }}
+{{- $cluster := include "postgres.cluster" . }}
+{{- $archiveServer := include "postgres.archiveServer" . }}
+{{- $recoveryServer := include "postgres.recoveryServer" . }}
+{{- $recovery := eq .Values.bootstrap.mode "recovery" }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $cluster }}
+  annotations:
+    # Deleting a Cluster deletes its volumes, so that must never be a side effect of removing the release.
+    helm.sh/resource-policy: keep
+    {{- if and $recovery (eq $archiveServer $recoveryServer) }}
+    # A recovered cluster keeps writing to the archive it came from, which the operator refuses by default.
+    # Not set in any other case: then the archive has to be empty.
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
+    {{- end }}
+spec: {{- mergeOverwrite (include "postgres.clusterSpec" . | fromYaml) .Values.clusterSpec | toYaml | nindent 2 }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $name }}
+spec:
+  name: {{ $name }}
+  owner: {{ $name }}
+  cluster:
+    name: {{ $cluster }}
+  {{- with .Values.database.extensions }}
+  extensions: {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+{{- define "postgres.clusterSpec" -}}
+{{- $name := include "postgres.name" . }}
+{{- $cluster := include "postgres.cluster" . }}
+{{- $archiveServer := include "postgres.archiveServer" . }}
+instances: {{ .Values.instances }}
+imageName: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+bootstrap:
+  {{- if eq .Values.bootstrap.mode "recovery" }}
+  recovery:
+    source: origin
+    database: {{ $name }}
+    owner: {{ $name }}
+  {{- else }}
+  initdb:
+    database: {{ $name }}
+    owner: {{ $name }}
+  {{- end }}
+{{- if eq .Values.bootstrap.mode "recovery" }}
+externalClusters:
+  - name: origin
+    plugin:
+      name: barman-cloud.cloudnative-pg.io
+      parameters:
+        barmanObjectName: {{ $cluster }}-backup
+        serverName: {{ include "postgres.recoveryServer" . | quote }}
+{{- end }}
+storage:
+  {{- with .Values.storage.storageClass }}
+  storageClass: {{ . }}
+  {{- end }}
+  size: {{ .Values.storage.size }}
+{{- if .Values.walStorage.enabled }}
+walStorage:
+  {{- with .Values.walStorage.storageClass }}
+  storageClass: {{ . }}
+  {{- end }}
+  size: {{ .Values.walStorage.size }}
+{{- end }}
+{{- with .Values.resources }}
+resources: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.postgresql }}
+postgresql: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.managed }}
+managed: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- if .Values.backup.enabled }}
+plugins:
+  - name: barman-cloud.cloudnative-pg.io
+    isWALArchiver: true
+    parameters:
+      barmanObjectName: {{ $cluster }}-backup
+      {{- if ne $archiveServer $cluster }}
+      serverName: {{ $archiveServer | quote }}
+      {{- end }}
+{{- end }}
+monitoring:
+  enablePodMonitor: {{ .Values.monitoring.enablePodMonitor }}
+{{- end -}}
