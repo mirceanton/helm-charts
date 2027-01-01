@@ -1,0 +1,297 @@
+---
+# @schema
+# type: string
+# @schema
+# -- Base name (the app's name). The cluster is called `<name>-postgres`; the database and its owner are called `<name>`.
+# Defaults to the release name.
+nameOverride: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- PostgreSQL image. Set both fields in every release: Renovate only sees an image whose repository and tag are both written there.
+image:
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Image repository.
+  repository: ghcr.io/cloudnative-pg/postgresql
+  # @schema
+  # type: string
+  # @schema
+  # -- **Required.** Image tag, like `18.7-minimal-trixie`, optionally with a digest. There is no default on purpose:
+  # a chart upgrade can never move a cluster to another PostgreSQL major.
+  tag: ""
+
+# @schema
+# type: integer
+# minimum: 1
+# @schema
+# -- Number of PostgreSQL instances.
+instances: 1
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Where the data comes from when the cluster is created. Ignored by the operator once the cluster exists.
+bootstrap:
+  # @schema
+  # type: string
+  # enum: [recovery, initdb]
+  # @schema
+  # -- `recovery` restores the latest backup from S3. `initdb` creates an empty database: use it for the first deploy
+  # of a new app, then switch to `recovery`.
+  mode: recovery
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- Settings for `recovery` mode.
+  recovery:
+    # @schema
+    # type: string
+    # @schema
+    # -- Server name (folder in the bucket) to recover from. Defaults to `<name>-postgres`.
+    serverName: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Data volume.
+storage:
+  # @schema
+  # type: string
+  # @schema
+  # -- StorageClass. Empty uses the cluster's default class.
+  storageClass: openebs-zfs
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Volume size. It can grow, but not shrink.
+  size: 4Gi
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Separate volume for the WAL.
+walStorage:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Use a separate WAL volume. It can't be turned off again on an existing cluster.
+  enabled: true
+  # @schema
+  # type: string
+  # @schema
+  # -- StorageClass. Empty uses the cluster's default class.
+  storageClass: openebs-zfs
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Volume size. It can grow, but not shrink.
+  size: 2Gi
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Resources of the PostgreSQL container.
+resources:
+  requests:
+    cpu: 20m
+    memory: 192Mi
+  limits:
+    memory: 1Gi
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Copied to the Cluster's `spec.postgresql`, e.g. `extensions` (image volumes) and `shared_preload_libraries`.
+postgresql:
+  # @schema
+  # type: object
+  # additionalProperties: { type: string }
+  # @schema
+  # -- PostgreSQL parameters, merged with these defaults. All values must be strings.
+  parameters:
+    # @schema
+    # type: string
+    # required: false
+    # @schema
+    max_wal_senders: "10"
+  # @schema
+  # type: array
+  # items: { type: string }
+  # @schema
+  # -- Client authentication rules, in `pg_hba.conf` format.
+  pg_hba:
+    - host all all 10.244.0.0/16 scram-sha-256
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Copied to the Cluster's `spec.managed`: extra `roles` and `services`.
+managed: {}
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- The app's database.
+database:
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  #   required: [name]
+  #   additionalProperties: true
+  # @schema
+  # -- Extensions to create in the database, in the format of the Database resource's `spec.extensions`.
+  extensions: []
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Monitoring settings.
+monitoring:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Let the operator create a PodMonitor.
+  enablePodMonitor: true
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- WAL archiving and base backups to S3 with the Barman Cloud plugin.
+backup:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Archive WALs and take base backups. Without it there is nothing to recover from, so `bootstrap.mode` must be `initdb`.
+  enabled: true
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- S3 bucket. Each server name gets its own folder in it.
+  bucket: home-ops-cnpg
+  # @schema
+  # type: string
+  # @schema
+  # -- S3 endpoint, set on the ObjectStore. If empty, only the endpoint from the secret store item is used,
+  # which a running database pod picks up only when it restarts.
+  endpointURL: https://s3.admin.mirceanton.com
+  # @schema
+  # type: string
+  # @schema
+  # -- Server name (folder in the bucket) to archive to. Defaults to `<name>-postgres`. Change it on every major upgrade.
+  serverName: ""
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Base backup schedule: a cron expression that starts with a seconds field.
+  schedule: "0 0 4,16 * * *"
+  # @schema
+  # type: string
+  # pattern: ^[1-9][0-9]*[dwm]$
+  # @schema
+  # -- How long backups are kept (`d`, `w` or `m`).
+  retentionPolicy: 30d
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- The plugin's sidecar in the database pods.
+  sidecar:
+    # @schema
+    # type: array
+    # items:
+    #   type: object
+    #   required: [name]
+    #   additionalProperties: true
+    # @schema
+    # -- Extra environment variables. Backblaze B2, for example, needs the two `AWS_*_CHECKSUM_*` variables (see above).
+    env: []
+    # @schema
+    # type: object
+    # additionalProperties: true
+    # @schema
+    # -- Resources of the sidecar.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 2Gi
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- ExternalSecret that fetches the S3 credentials.
+  externalSecret:
+    # @schema
+    # type: string
+    # enum: [ClusterSecretStore, SecretStore]
+    # @schema
+    # -- Kind of the secret store.
+    storeKind: ClusterSecretStore
+    # @schema
+    # type: string
+    # minLength: 1
+    # @schema
+    # -- Name of the secret store.
+    storeName: onepassword
+    # @schema
+    # type: string
+    # @schema
+    # -- Refresh interval, like `5m`. Empty uses the External Secrets default (1h).
+    refreshInterval: ""
+    # @schema
+    # type: string
+    # minLength: 1
+    # @schema
+    # -- Secret store item with the credentials.
+    itemKey: Garage Backups - home-ops
+    # @schema
+    # type: object
+    # additionalProperties: false
+    # @schema
+    # -- Names of the properties in the item.
+    properties:
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      # -- Access key ID.
+      accessKey: username
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      # -- Secret access key.
+      secretKey: password
+      # @schema
+      # type: string
+      # @schema
+      # -- S3 endpoint. Empty if the item has none; `backup.endpointURL` is used instead.
+      endpoint: url
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Anything else for the Cluster's `spec`, merged over what the chart renders. Lists are replaced, not merged.
+clusterSpec: {}

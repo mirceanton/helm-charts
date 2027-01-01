@@ -1,0 +1,449 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "backup": {
+      "additionalProperties": false,
+      "description": "WAL archiving and base backups to S3 with the Barman Cloud plugin.",
+      "properties": {
+        "bucket": {
+          "default": "home-ops-cnpg",
+          "description": "S3 bucket. Each server name gets its own folder in it.",
+          "minLength": 1,
+          "title": "bucket",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Archive WALs and take base backups. Without it there is nothing to recover from, so `bootstrap.mode` must be `initdb`.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "endpointURL": {
+          "default": "https://s3.admin.mirceanton.com",
+          "description": "S3 endpoint, set on the ObjectStore. If empty, only the endpoint from the secret store item is used,\nwhich a running database pod picks up only when it restarts.",
+          "title": "endpointURL",
+          "type": "string"
+        },
+        "externalSecret": {
+          "additionalProperties": false,
+          "description": "ExternalSecret that fetches the S3 credentials.",
+          "properties": {
+            "itemKey": {
+              "default": "Garage Backups - home-ops",
+              "description": "Secret store item with the credentials.",
+              "minLength": 1,
+              "title": "itemKey",
+              "type": "string"
+            },
+            "properties": {
+              "additionalProperties": false,
+              "description": "Names of the properties in the item.",
+              "properties": {
+                "accessKey": {
+                  "default": "username",
+                  "description": "Access key ID.",
+                  "minLength": 1,
+                  "title": "accessKey",
+                  "type": "string"
+                },
+                "endpoint": {
+                  "default": "url",
+                  "description": "S3 endpoint. Empty if the item has none; `backup.endpointURL` is used instead.",
+                  "title": "endpoint",
+                  "type": "string"
+                },
+                "secretKey": {
+                  "default": "password",
+                  "description": "Secret access key.",
+                  "minLength": 1,
+                  "title": "secretKey",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "properties",
+              "type": "object"
+            },
+            "refreshInterval": {
+              "default": "",
+              "description": "Refresh interval, like `5m`. Empty uses the External Secrets default (1h).",
+              "title": "refreshInterval",
+              "type": "string"
+            },
+            "storeKind": {
+              "default": "ClusterSecretStore",
+              "description": "Kind of the secret store.",
+              "enum": [
+                "ClusterSecretStore",
+                "SecretStore"
+              ],
+              "title": "storeKind",
+              "type": "string"
+            },
+            "storeName": {
+              "default": "onepassword",
+              "description": "Name of the secret store.",
+              "minLength": 1,
+              "title": "storeName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "externalSecret",
+          "type": "object"
+        },
+        "retentionPolicy": {
+          "default": "30d",
+          "description": "How long backups are kept (`d`, `w` or `m`).",
+          "pattern": "^[1-9][0-9]*[dwm]$",
+          "title": "retentionPolicy",
+          "type": "string"
+        },
+        "schedule": {
+          "default": "0 0 4,16 * * *",
+          "description": "Base backup schedule: a cron expression that starts with a seconds field.",
+          "minLength": 1,
+          "title": "schedule",
+          "type": "string"
+        },
+        "serverName": {
+          "default": "",
+          "description": "Server name (folder in the bucket) to archive to. Defaults to `\u003cname\u003e-postgres`. Change it on every major upgrade.",
+          "title": "serverName",
+          "type": "string"
+        },
+        "sidecar": {
+          "additionalProperties": false,
+          "description": "The plugin's sidecar in the database pods.",
+          "properties": {
+            "env": {
+              "description": "Extra environment variables. Backblaze B2, for example, needs the two `AWS_*_CHECKSUM_*` variables (see above).",
+              "items": {
+                "additionalProperties": true,
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "title": "env",
+              "type": "array"
+            },
+            "resources": {
+              "additionalProperties": true,
+              "description": "Resources of the sidecar.",
+              "properties": {
+                "limits": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "memory": {
+                      "default": "2Gi",
+                      "title": "memory",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "memory"
+                  ],
+                  "title": "limits",
+                  "type": "object"
+                },
+                "requests": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cpu": {
+                      "default": "10m",
+                      "title": "cpu",
+                      "type": "string"
+                    },
+                    "memory": {
+                      "default": "128Mi",
+                      "title": "memory",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory"
+                  ],
+                  "title": "requests",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ],
+              "title": "resources",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "sidecar",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "backup",
+      "type": "object"
+    },
+    "bootstrap": {
+      "additionalProperties": false,
+      "description": "Where the data comes from when the cluster is created. Ignored by the operator once the cluster exists.",
+      "properties": {
+        "mode": {
+          "default": "recovery",
+          "description": "`recovery` restores the latest backup from S3. `initdb` creates an empty database: use it for the first deploy\nof a new app, then switch to `recovery`.",
+          "enum": [
+            "recovery",
+            "initdb"
+          ],
+          "title": "mode",
+          "type": "string"
+        },
+        "recovery": {
+          "additionalProperties": false,
+          "description": "Settings for `recovery` mode.",
+          "properties": {
+            "serverName": {
+              "default": "",
+              "description": "Server name (folder in the bucket) to recover from. Defaults to `\u003cname\u003e-postgres`.",
+              "title": "serverName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "recovery",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "bootstrap",
+      "type": "object"
+    },
+    "clusterSpec": {
+      "additionalProperties": true,
+      "description": "Anything else for the Cluster's `spec`, merged over what the chart renders. Lists are replaced, not merged.",
+      "required": [],
+      "title": "clusterSpec",
+      "type": "object"
+    },
+    "database": {
+      "additionalProperties": false,
+      "description": "The app's database.",
+      "properties": {
+        "extensions": {
+          "description": "Extensions to create in the database, in the format of the Database resource's `spec.extensions`.",
+          "items": {
+            "additionalProperties": true,
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "title": "extensions",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "database",
+      "type": "object"
+    },
+    "global": {
+      "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+      "required": [],
+      "title": "global",
+      "type": "object"
+    },
+    "image": {
+      "additionalProperties": false,
+      "description": "PostgreSQL image. Set both fields in every release: Renovate only sees an image whose repository and tag are both written there.",
+      "properties": {
+        "repository": {
+          "default": "ghcr.io/cloudnative-pg/postgresql",
+          "description": "Image repository.",
+          "minLength": 1,
+          "title": "repository",
+          "type": "string"
+        },
+        "tag": {
+          "default": "",
+          "description": "**Required.** Image tag, like `18.7-minimal-trixie`, optionally with a digest. There is no default on purpose:\na chart upgrade can never move a cluster to another PostgreSQL major.",
+          "title": "tag",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "image",
+      "type": "object"
+    },
+    "instances": {
+      "default": 1,
+      "description": "Number of PostgreSQL instances.",
+      "minimum": 1,
+      "title": "instances",
+      "type": "integer"
+    },
+    "managed": {
+      "additionalProperties": true,
+      "description": "Copied to the Cluster's `spec.managed`: extra `roles` and `services`.",
+      "required": [],
+      "title": "managed",
+      "type": "object"
+    },
+    "monitoring": {
+      "additionalProperties": false,
+      "description": "Monitoring settings.",
+      "properties": {
+        "enablePodMonitor": {
+          "default": true,
+          "description": "Let the operator create a PodMonitor.",
+          "title": "enablePodMonitor",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "title": "monitoring",
+      "type": "object"
+    },
+    "nameOverride": {
+      "default": "",
+      "description": "Base name (the app's name). The cluster is called `\u003cname\u003e-postgres`; the database and its owner are called `\u003cname\u003e`.\nDefaults to the release name.",
+      "title": "nameOverride",
+      "type": "string"
+    },
+    "postgresql": {
+      "additionalProperties": true,
+      "description": "Copied to the Cluster's `spec.postgresql`, e.g. `extensions` (image volumes) and `shared_preload_libraries`.",
+      "properties": {
+        "parameters": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "PostgreSQL parameters, merged with these defaults. All values must be strings.",
+          "properties": {
+            "max_wal_senders": {
+              "default": "10",
+              "title": "max_wal_senders",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "parameters",
+          "type": "object"
+        },
+        "pg_hba": {
+          "description": "Client authentication rules, in `pg_hba.conf` format.",
+          "items": {
+            "type": "string"
+          },
+          "title": "pg_hba",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "postgresql",
+      "type": "object"
+    },
+    "resources": {
+      "additionalProperties": true,
+      "description": "Resources of the PostgreSQL container.",
+      "properties": {
+        "limits": {
+          "additionalProperties": false,
+          "properties": {
+            "memory": {
+              "default": "1Gi",
+              "title": "memory",
+              "type": "string"
+            }
+          },
+          "required": [
+            "memory"
+          ],
+          "title": "limits",
+          "type": "object"
+        },
+        "requests": {
+          "additionalProperties": false,
+          "properties": {
+            "cpu": {
+              "default": "20m",
+              "title": "cpu",
+              "type": "string"
+            },
+            "memory": {
+              "default": "192Mi",
+              "title": "memory",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cpu",
+            "memory"
+          ],
+          "title": "requests",
+          "type": "object"
+        }
+      },
+      "required": [
+        "requests",
+        "limits"
+      ],
+      "title": "resources",
+      "type": "object"
+    },
+    "storage": {
+      "additionalProperties": false,
+      "description": "Data volume.",
+      "properties": {
+        "size": {
+          "default": "4Gi",
+          "description": "Volume size. It can grow, but not shrink.",
+          "minLength": 1,
+          "title": "size",
+          "type": "string"
+        },
+        "storageClass": {
+          "default": "openebs-zfs",
+          "description": "StorageClass. Empty uses the cluster's default class.",
+          "title": "storageClass",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "storage",
+      "type": "object"
+    },
+    "walStorage": {
+      "additionalProperties": false,
+      "description": "Separate volume for the WAL.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Use a separate WAL volume. It can't be turned off again on an existing cluster.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "size": {
+          "default": "2Gi",
+          "description": "Volume size. It can grow, but not shrink.",
+          "minLength": 1,
+          "title": "size",
+          "type": "string"
+        },
+        "storageClass": {
+          "default": "openebs-zfs",
+          "description": "StorageClass. Empty uses the cluster's default class.",
+          "title": "storageClass",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "walStorage",
+      "type": "object"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

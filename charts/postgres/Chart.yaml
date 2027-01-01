@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres
+description: A CloudNativePG PostgreSQL cluster for one app, backed up to and recovered from S3 with the Barman Cloud plugin.
+type: application
+version: 0.1.0
+appVersion: "N/A"

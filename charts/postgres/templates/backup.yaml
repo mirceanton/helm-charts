@@ -1,0 +1,101 @@
+{{- if .Values.backup.enabled }}
+{{- $name := include "postgres.name" . }}
+{{- $cluster := include "postgres.cluster" . }}
+{{- $b := .Values.backup }}
+{{- $es := $b.externalSecret }}
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ $cluster }}-backup
+  annotations:
+    # Kept together with the Cluster, which can't archive its WAL without it.
+    helm.sh/resource-policy: keep
+spec:
+  retentionPolicy: {{ $b.retentionPolicy }}
+  configuration:
+    destinationPath: s3://{{ $b.bucket }}
+    {{- with $b.endpointURL }}
+    # Set here as well as in the sidecar's environment, which only changes when a database pod restarts.
+    endpointURL: {{ . }}
+    {{- end }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ $name }}-cnpg-backup
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: {{ $name }}-cnpg-backup
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_ENDPOINT_URL
+        valueFrom:
+          secretKeyRef:
+            name: {{ $name }}-cnpg-backup
+            key: ENDPOINT_URL
+      {{- with $b.sidecar.env }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+    {{- with $b.sidecar.resources }}
+    resources: {{- toYaml . | nindent 6 }}
+    {{- end }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-cnpg-backup
+  annotations:
+    # Kept together with the Cluster, which can't archive its WAL without it.
+    helm.sh/resource-policy: keep
+spec:
+  {{- with $es.refreshInterval }}
+  refreshInterval: {{ . }}
+  {{- end }}
+  secretStoreRef:
+    kind: {{ $es.storeKind }}
+    name: {{ $es.storeName }}
+  target:
+    name: {{ $name }}-cnpg-backup
+    template:
+      engineVersion: v2
+      data:
+        ACCESS_KEY_ID: {{ "{{ .access_key }}" | quote }}
+        ACCESS_SECRET_KEY: {{ "{{ .secret_key }}" | quote }}
+        ENDPOINT_URL: {{ ternary "{{ .endpoint }}" $b.endpointURL (ne $es.properties.endpoint "") | quote }}
+  data:
+    - secretKey: access_key
+      remoteRef:
+        key: {{ $es.itemKey | quote }}
+        property: {{ $es.properties.accessKey | quote }}
+    - secretKey: secret_key
+      remoteRef:
+        key: {{ $es.itemKey | quote }}
+        property: {{ $es.properties.secretKey | quote }}
+    {{- with $es.properties.endpoint }}
+    - secretKey: endpoint
+      remoteRef:
+        key: {{ $es.itemKey | quote }}
+        property: {{ . | quote }}
+    {{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ $cluster }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  {{- if eq .Values.bootstrap.mode "initdb" }}
+  # A new cluster can't be recovered before its first base backup, so don't wait for the schedule.
+  immediate: true
+  {{- end }}
+  backupOwnerReference: self
+  cluster:
+    name: {{ $cluster }}
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}
