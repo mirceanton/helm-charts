@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "allowUndeclaredLuaKeys": {
+      "default": true,
+      "description": "Let Lua scripts touch keys they did not declare (`--default_lua_flags=allow-undeclared-keys`). Needed by BullMQ and\nsimilar; such scripts lock the whole store while they run, so turn it off for apps that don't need it.",
+      "title": "allowUndeclaredLuaKeys",
+      "type": "boolean"
+    },
+    "clusterMode": {
+      "default": "emulated",
+      "description": "Cluster mode: `emulated` (single node that answers cluster commands), `yes`, or empty for none.",
+      "enum": [
+        "",
+        "emulated",
+        "yes"
+      ],
+      "title": "clusterMode",
+      "type": "string"
+    },
+    "dbnum": {
+      "default": 1,
+      "description": "Number of logical databases. Dragonfly's own default is 16.",
+      "minimum": 1,
+      "title": "dbnum",
+      "type": "integer"
+    },
+    "extraArgs": {
+      "description": "Extra Dragonfly flags, as `--flag=value`. Added after the chart's own flags.",
+      "items": {
+        "pattern": "^--[a-z]",
+        "type": "string"
+      },
+      "title": "extraArgs",
+      "type": "array"
+    },
+    "extraSpec": {
+      "additionalProperties": true,
+      "description": "Escape hatch, merged over the rendered [Dragonfly spec](https://github.com/dragonflydb/dragonfly-operator/blob/v1.9.0/api/v1alpha1/dragonfly_types.go).\nMaps are merged, lists (such as `args`) are replaced.",
+      "required": [],
+      "title": "extraSpec",
+      "type": "object"
+    },
+    "global": {
+      "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+      "required": [],
+      "title": "global",
+      "type": "object"
+    },
+    "image": {
+      "additionalProperties": false,
+      "description": "Dragonfly image. Set it per app to upgrade that app on its own.",
+      "properties": {
+        "repository": {
+          "default": "ghcr.io/dragonflydb/dragonfly",
+          "description": "Image repository.",
+          "minLength": 1,
+          "title": "repository",
+          "type": "string"
+        },
+        "tag": {
+          "default": "v2.2.3@sha256:1f5c74618ca66f2ea4fe132ea3e4921ca704ac21b85f917cb5488924b948bafc",
+          "description": "Image tag, with the digest appended (`\u003ctag\u003e",
+          "minLength": 1,
+          "title": "tag",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "image",
+      "type": "object"
+    },
+    "lockOnHashtags": {
+      "default": true,
+      "description": "Lock per `{hashtag}` instead of per key (`--lock_on_hashtags`). Wanted by BullMQ-style apps that hashtag their queues.",
+      "title": "lockOnHashtags",
+      "type": "boolean"
+    },
+    "nameOverride": {
+      "default": "",
+      "description": "Base name; the instance, its Service and the PodMonitor are called `\u003cbase name\u003e-dragonfly`. Defaults to the release name.",
+      "title": "nameOverride",
+      "type": "string"
+    },
+    "podMonitor": {
+      "additionalProperties": false,
+      "description": "Prometheus metrics.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Create a PodMonitor for this instance. If NetworkPolicies apply, allow the scraper to reach port 9999.",
+          "title": "enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "title": "podMonitor",
+      "type": "object"
+    },
+    "proactorThreads": {
+      "default": 1,
+      "description": "Number of proactor (worker) threads. Each one needs 256Mi of `resources.limits.memory`.",
+      "minimum": 1,
+      "title": "proactorThreads",
+      "type": "integer"
+    },
+    "resources": {
+      "additionalProperties": true,
+      "description": "Container resources. `limits.memory` is required: `--maxmemory` is derived from it, and Dragonfly refuses to start\nbelow 256Mi per proactor thread.",
+      "properties": {
+        "limits": {
+          "additionalProperties": true,
+          "description": "Resource limits.",
+          "properties": {
+            "memory": {
+              "default": "512Mi",
+              "title": "memory",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "limits",
+          "type": "object"
+        },
+        "requests": {
+          "additionalProperties": true,
+          "description": "Resource requests.",
+          "properties": {
+            "cpu": {
+              "default": "20m",
+              "required": [],
+              "title": "cpu",
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "memory": {
+              "default": "96Mi",
+              "required": [],
+              "title": "memory",
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [],
+          "title": "requests",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "resources",
+      "type": "object"
+    },
+    "snapshot": {
+      "additionalProperties": false,
+      "description": "Snapshots to a PVC, loaded again on start. Disable them for pure caches.",
+      "properties": {
+        "cron": {
+          "default": "0 */2 * * *",
+          "description": "Snapshot schedule (5-field cron). Empty means only on shutdown.",
+          "pattern": "^(\\S+( \\S+){4})?$",
+          "title": "cron",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Persist the data. When disabled there is no PVC and a restart starts empty.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "size": {
+          "default": "512Mi",
+          "description": "Size of the snapshot PVC, independent of the memory limit. Not applied to a live instance.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$",
+          "title": "size",
+          "type": "string"
+        },
+        "storageClass": {
+          "default": "openebs-zfs-cache",
+          "description": "StorageClass of the snapshot PVC. Empty uses the cluster default. Not applied to a live instance.",
+          "title": "storageClass",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "snapshot",
+      "type": "object"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

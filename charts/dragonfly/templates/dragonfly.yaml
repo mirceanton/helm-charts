@@ -1,0 +1,14 @@
+{{- $v := .Values }}
+{{- $spec := include "dragonfly.spec" . | fromYaml }}
+{{- $spec = mergeOverwrite $spec (deepCopy $v.extraSpec) }}
+{{- $memory := dig "resources" "limits" "memory" "" $spec }}
+{{- if not $memory }}{{ fail "resources.limits.memory is required: --maxmemory is derived from it" }}{{ end }}
+{{- if lt (include "dragonfly.bytes" $memory | int64) (mul $v.proactorThreads 268435456) }}
+{{- fail (printf "resources.limits.memory (%v) is too low: Dragonfly needs 256Mi per proactor thread and would not start (proactorThreads: %v)" $memory $v.proactorThreads) }}
+{{- end }}
+---
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: {{ include "dragonfly.name" . }}
+spec: {{- toYaml $spec | nindent 2 }}

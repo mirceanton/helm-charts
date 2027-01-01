@@ -1,0 +1,147 @@
+---
+# @schema
+# type: string
+# @schema
+# -- Base name; the instance, its Service and the PodMonitor are called `<base name>-dragonfly`. Defaults to the release name.
+nameOverride: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Dragonfly image. Set it per app to upgrade that app on its own.
+image:
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Image repository.
+  repository: ghcr.io/dragonflydb/dragonfly
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Image tag, with the digest appended (`<tag>@sha256:<digest>`) to pin it.
+  tag: v2.2.3@sha256:1f5c74618ca66f2ea4fe132ea3e4921ca704ac21b85f917cb5488924b948bafc
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Container resources. `limits.memory` is required: `--maxmemory` is derived from it, and Dragonfly refuses to start
+# below 256Mi per proactor thread.
+resources:
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # @schema
+  # -- Resource requests.
+  requests:
+    # @schema
+    # type: [string, integer]
+    # @schema
+    cpu: 20m
+    # @schema
+    # type: [string, integer]
+    # @schema
+    memory: 96Mi
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # @schema
+  # -- Resource limits.
+  limits:
+    # @schema
+    # type: string
+    # @schema
+    memory: 512Mi
+
+# @schema
+# type: integer
+# minimum: 1
+# @schema
+# -- Number of logical databases. Dragonfly's own default is 16.
+dbnum: 1
+
+# @schema
+# type: integer
+# minimum: 1
+# @schema
+# -- Number of proactor (worker) threads. Each one needs 256Mi of `resources.limits.memory`.
+proactorThreads: 1
+
+# @schema
+# type: string
+# enum: ["", emulated, "yes"]
+# @schema
+# -- Cluster mode: `emulated` (single node that answers cluster commands), `yes`, or empty for none.
+clusterMode: emulated
+
+# @schema
+# type: boolean
+# @schema
+# -- Lock per `{hashtag}` instead of per key (`--lock_on_hashtags`). Wanted by BullMQ-style apps that hashtag their queues.
+lockOnHashtags: true
+
+# @schema
+# type: boolean
+# @schema
+# -- Let Lua scripts touch keys they did not declare (`--default_lua_flags=allow-undeclared-keys`). Needed by BullMQ and
+# similar; such scripts lock the whole store while they run, so turn it off for apps that don't need it.
+allowUndeclaredLuaKeys: true
+
+# @schema
+# type: array
+# items: { type: string, pattern: "^--[a-z]" }
+# @schema
+# -- Extra Dragonfly flags, as `--flag=value`. Added after the chart's own flags.
+extraArgs: []
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Snapshots to a PVC, loaded again on start. Disable them for pure caches.
+snapshot:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Persist the data. When disabled there is no PVC and a restart starts empty.
+  enabled: true
+  # @schema
+  # type: string
+  # pattern: ^(\S+( \S+){4})?$
+  # @schema
+  # -- Snapshot schedule (5-field cron). Empty means only on shutdown.
+  cron: "0 */2 * * *"
+  # @schema
+  # type: string
+  # @schema
+  # -- StorageClass of the snapshot PVC. Empty uses the cluster default. Not applied to a live instance.
+  storageClass: openebs-zfs-cache
+  # @schema
+  # type: string
+  # pattern: ^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$
+  # @schema
+  # -- Size of the snapshot PVC, independent of the memory limit. Not applied to a live instance.
+  size: 512Mi
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- Prometheus metrics.
+podMonitor:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Create a PodMonitor for this instance. If NetworkPolicies apply, allow the scraper to reach port 9999.
+  enabled: true
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Escape hatch, merged over the rendered [Dragonfly spec](https://github.com/dragonflydb/dragonfly-operator/blob/v1.9.0/api/v1alpha1/dragonfly_types.go).
+# Maps are merged, lists (such as `args`) are replaced.
+extraSpec: {}

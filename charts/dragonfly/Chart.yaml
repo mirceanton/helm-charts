@@ -1,0 +1,6 @@
+apiVersion: v2
+name: dragonfly
+description: A Dragonfly instance for one app, with optional snapshots to a PVC and a PodMonitor scoped to that instance.
+type: application
+version: 0.1.0
+appVersion: "N/A"
