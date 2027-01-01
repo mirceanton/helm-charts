@@ -100,6 +100,7 @@
           ]
         },
         "directAccessGrants": {
+          "default": "null",
           "description": "(bool) Allow the password grant. Defaults to `true`, or `false` with `loginFlow.enabled`, which it would bypass.",
           "required": [],
           "title": "directAccessGrants",
@@ -135,6 +136,7 @@
           ]
         },
         "optionalScopes": {
+          "default": "null",
           "description": "(list) Exact list of optional client scopes, where `[]` removes all; `null` leaves the assignments alone.",
           "items": {
             "type": "string"
