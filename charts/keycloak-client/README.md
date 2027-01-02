@@ -1,6 +1,6 @@
 # keycloak-client
 
-![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square)
+![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square)
 
 An app's Keycloak client, with optional role-based access control, login-time enforcement and an Envoy Gateway login in front of the app.
 
@@ -11,7 +11,7 @@ One release covers one Keycloak client. It consists of layers, of which only the
 | Layer          | Enabled by            | Resources                                       | Effect                                                 |
 |----------------|-----------------------|-------------------------------------------------|--------------------------------------------------------|
 | Client         | always                | `KeycloakClient`                                | The client and its Secret                              |
-| Access role    | `access.enabled`      | `KeycloakRole`, `KeycloakRoleMapping`           | Grants the client role `access` to a group             |
+| Access role    | `access.enabled`      | `KeycloakRole`, `KeycloakRoleMapping`           | Grants the client role `access` to a group or users    |
 | Login flow     | `loginFlow.enabled`   | `KeycloakAuthenticationFlow`                    | Keycloak denies the login without the role             |
 | Gateway        | `gateway.enabled`     | `Backend`, `BackendTLSPolicy`, `SecurityPolicy` | Login before a request reaches the app, and role check |
 | Machine access | `serviceAccountRoles` | `KeycloakRoleMapping`                           | Grants existing roles to the client's service account  |
@@ -24,8 +24,9 @@ The release usually sits next to the app's own release, so it needs another name
 
 ### Access role
 
-- Users hold the role through the group. Without the login flow or the gateway's role check, nothing checks the role.
-- Removing a user from the group doesn't end existing app sessions.
+- Users hold the role through the group, or directly if they are listed in `access.users`. Without the login flow or the gateway's role check, nothing checks the role.
+- The mappings for `access.users` are created next to the `KeycloakUser` resources, in `access.usersNamespace`. Whoever installs the chart needs permissions there.
+- Removing a user from the group or from `access.users` doesn't end existing app sessions.
 - Keycloak lets everyone in if the role in the login flow doesn't exist, so the flow can't be enabled without the role. On a first install there can be a short time in which the client exists and the role doesn't.
 - The gateway's role check doesn't work for a client ID with a dot, because Envoy Gateway splits the claim path on dots. The chart rejects that. The login flow supports it.
 - Disabling the login flow later doesn't unbind it: the operator leaves fields alone that are no longer set. Remove the client's browser flow override in Keycloak too.
@@ -95,9 +96,11 @@ Don't let a failed first install uninstall the release (`install.remediation` or
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| access | object | `{"enabled":false,"group":""}` | The client role `access`, granted to a group. On its own it enforces nothing, see `loginFlow` and `gateway`. |
-| access.enabled | bool | `false` | Create the role and its group mapping. |
-| access.group | string | `""` | Name of an existing `KeycloakGroup` resource in the same namespace. Required if enabled. |
+| access | object | `{"enabled":false,"group":"","users":[],"usersNamespace":"security-system"}` | The client role `access`, granted to a group, to single users, or both. On its own it enforces nothing, see `loginFlow` and `gateway`. |
+| access.enabled | bool | `false` | Create the role and its mappings. Requires a `group` or `users`. |
+| access.group | string | `""` | Name of an existing `KeycloakGroup` resource in the same namespace. |
+| access.users | list | `[]` | Names of existing `KeycloakUser` resources to grant the role to directly, without a group. |
+| access.usersNamespace | string | `"security-system"` | Namespace of the `KeycloakUser` resources. The mappings are created there, because they can only refer to users in their own namespace. |
 | app | object | `{"domain":"home.mirceanton.com","host":"","path":""}` | Where the app is reachable. The home URL, redirect URIs, web origins and gateway URLs are derived from this. |
 | app.domain | string | `"home.mirceanton.com"` | Domain of the default hostname. |
 | app.host | string | `""` | Hostname, without a scheme. Defaults to `<name>.<app.domain>`. |

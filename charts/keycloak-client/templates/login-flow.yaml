@@ -54,6 +54,6 @@ spec:
           - authenticator: deny-access-authenticator
             requirement: REQUIRED
             authenticatorConfig:
-              denyErrorMessage: "You do not have access to {{ $name }}. Ask an admin to add you to its group."
+              denyErrorMessage: "You do not have access to {{ $name }}. Ask an admin {{ ternary "to add you to its group" "for access" (ne .Values.access.group "") }}."
       requirement: CONDITIONAL
 {{- end }}
