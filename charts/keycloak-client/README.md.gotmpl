@@ -11,7 +11,7 @@ One release covers one Keycloak client. It consists of layers, of which only the
 | Layer          | Enabled by            | Resources                                       | Effect                                                 |
 |----------------|-----------------------|-------------------------------------------------|--------------------------------------------------------|
 | Client         | always                | `KeycloakClient`                                | The client and its Secret                              |
-| Access role    | `access.enabled`      | `KeycloakRole`, `KeycloakRoleMapping`           | Grants the client role `access` to a group             |
+| Access role    | `access.enabled`      | `KeycloakRole`, `KeycloakRoleMapping`           | Grants the client role `access` to a group or users    |
 | Login flow     | `loginFlow.enabled`   | `KeycloakAuthenticationFlow`                    | Keycloak denies the login without the role             |
 | Gateway        | `gateway.enabled`     | `Backend`, `BackendTLSPolicy`, `SecurityPolicy` | Login before a request reaches the app, and role check |
 | Machine access | `serviceAccountRoles` | `KeycloakRoleMapping`                           | Grants existing roles to the client's service account  |
@@ -24,8 +24,9 @@ The release usually sits next to the app's own release, so it needs another name
 
 ### Access role
 
-- Users hold the role through the group. Without the login flow or the gateway's role check, nothing checks the role.
-- Removing a user from the group doesn't end existing app sessions.
+- Users hold the role through the group, or directly if they are listed in `access.users`. Without the login flow or the gateway's role check, nothing checks the role.
+- The mappings for `access.users` are created next to the `KeycloakUser` resources, in `access.usersNamespace`. Whoever installs the chart needs permissions there.
+- Removing a user from the group or from `access.users` doesn't end existing app sessions.
 - Keycloak lets everyone in if the role in the login flow doesn't exist, so the flow can't be enabled without the role. On a first install there can be a short time in which the client exists and the role doesn't.
 - The gateway's role check doesn't work for a client ID with a dot, because Envoy Gateway splits the claim path on dots. The chart rejects that. The login flow supports it.
 - Disabling the login flow later doesn't unbind it: the operator leaves fields alone that are no longer set. Remove the client's browser flow override in Keycloak too.

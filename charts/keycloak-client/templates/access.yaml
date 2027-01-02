@@ -11,15 +11,33 @@ spec:
   name: access
   definition:
     description: "Allowed to use {{ $name }}"
+{{- with .Values.access.group }}
 ---
 apiVersion: keycloak.hostzero.com/v1beta1
 kind: KeycloakRoleMapping
 metadata:
-  name: {{ $name }}-access-{{ .Values.access.group }}
+  name: {{ $name }}-access-{{ . }}
 spec:
   subject:
     groupRef:
-      name: {{ .Values.access.group }}
+      name: {{ . }}
   roleRef:
     name: {{ $name }}-access
+{{- end }}
+{{- range .Values.access.users }}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: {{ $name }}-access-user-{{ . }}
+  # A userRef only resolves within its own namespace, and so would a roleRef. The role is looked up in Keycloak instead.
+  namespace: {{ $.Values.access.usersNamespace }}
+spec:
+  subject:
+    userRef:
+      name: {{ . }}
+  role:
+    clientId: {{ include "keycloak-client.clientId" $ | quote }}
+    name: access
+{{- end }}
 {{- end }}

@@ -191,18 +191,32 @@ dashboard:
 # type: object
 # additionalProperties: false
 # @schema
-# -- The client role `access`, granted to a group. On its own it enforces nothing, see `loginFlow` and `gateway`.
+# -- The client role `access`, granted to a group, to single users, or both. On its own it enforces nothing, see `loginFlow` and `gateway`.
 access:
   # @schema
   # type: boolean
   # @schema
-  # -- Create the role and its group mapping.
+  # -- Create the role and its mappings. Requires a `group` or `users`.
   enabled: false
   # @schema
   # type: string
   # @schema
-  # -- Name of an existing `KeycloakGroup` resource in the same namespace. Required if enabled.
+  # -- Name of an existing `KeycloakGroup` resource in the same namespace.
   group: ""
+  # @schema
+  # type: array
+  # items: { type: string, minLength: 1 }
+  # uniqueItems: true
+  # @schema
+  # -- Names of existing `KeycloakUser` resources to grant the role to directly, without a group.
+  users: []
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Namespace of the `KeycloakUser` resources. The mappings are created there, because they can only refer to users in
+  # their own namespace.
+  usersNamespace: security-system
 
 # @schema
 # type: object

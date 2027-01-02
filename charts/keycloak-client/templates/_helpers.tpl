@@ -114,8 +114,8 @@ the definition keys. Adopted clients still carry the definition keys, so moving 
   {{- if hasKey $def $key -}}{{- fail (printf "client.definition.%s is not supported: %s instead" $key $instead) -}}{{- end -}}
 {{- end -}}
 
-{{- if and .Values.access.enabled (not .Values.access.group) -}}
-  {{- fail "access.enabled requires access.group, the name of a KeycloakGroup resource in this namespace" -}}
+{{- if and .Values.access.enabled (not .Values.access.group) (not .Values.access.users) -}}
+  {{- fail "access.enabled requires access.group (a KeycloakGroup resource in this namespace) or access.users (KeycloakUser resources)" -}}
 {{- end -}}
 
 {{- if .Values.loginFlow.enabled -}}

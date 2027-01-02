@@ -4,18 +4,35 @@
   "properties": {
     "access": {
       "additionalProperties": false,
-      "description": "The client role `access`, granted to a group. On its own it enforces nothing, see `loginFlow` and `gateway`.",
+      "description": "The client role `access`, granted to a group, to single users, or both. On its own it enforces nothing, see `loginFlow` and `gateway`.",
       "properties": {
         "enabled": {
           "default": false,
-          "description": "Create the role and its group mapping.",
+          "description": "Create the role and its mappings. Requires a `group` or `users`.",
           "title": "enabled",
           "type": "boolean"
         },
         "group": {
           "default": "",
-          "description": "Name of an existing `KeycloakGroup` resource in the same namespace. Required if enabled.",
+          "description": "Name of an existing `KeycloakGroup` resource in the same namespace.",
           "title": "group",
+          "type": "string"
+        },
+        "users": {
+          "description": "Names of existing `KeycloakUser` resources to grant the role to directly, without a group.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "users",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "usersNamespace": {
+          "default": "security-system",
+          "description": "Namespace of the `KeycloakUser` resources. The mappings are created there, because they can only refer to users in\ntheir own namespace.",
+          "minLength": 1,
+          "title": "usersNamespace",
           "type": "string"
         }
       },
